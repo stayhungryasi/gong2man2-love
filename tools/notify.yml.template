@@ -1,0 +1,19 @@
+name: 새 회차 텔레그램 알림
+on:
+  push:
+    branches: [main]
+    paths: [episodes.json]
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 2 }
+      - name: 이전 회차 수 계산
+        id: prev
+        run: echo "count=$(git show HEAD~1:episodes.json 2>/dev/null | python3 -c 'import json,sys;print(len(json.load(sys.stdin)["episodes"]))' || echo 0)" >> $GITHUB_OUTPUT
+      - name: 텔레그램 발송
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: python3 scripts/notify_telegram.py ${{ steps.prev.outputs.count }}
