@@ -1,7 +1,7 @@
 name: 매일 밤 9시 새 회차 공개
 on:
   schedule:
-    - cron: "0 12 * * *"   # 21:00 KST
+    - cron: "37 11 * * *"   # 20:37 KST 예약(깃허브 지연 감안, 보통 9시 전후 공개)
   workflow_dispatch:
 permissions:
   contents: write
