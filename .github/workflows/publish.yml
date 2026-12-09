@@ -1,0 +1,37 @@
+name: 매일 밤 9시 새 회차 공개
+on:
+  schedule:
+    - cron: "0 12 * * *"   # 21:00 KST
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 다음 회차 공개
+        id: pub
+        run: python3 tools/publish_next.py
+      - name: 커밋
+        if: steps.pub.outputs.no != ''
+        run: |
+          git config user.name "gong2man2-bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "${{ steps.pub.outputs.no }}화 공개"
+          git push
+      - name: 사이트 다시 빌드
+        if: steps.pub.outputs.no != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST repos/${{ github.repository }}/pages/builds || true
+      - name: 텔레그램 발송
+        if: steps.pub.outputs.no != ''
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          sleep 60
+          python3 tools/publish_next.py notify ${{ steps.pub.outputs.no }}
