@@ -1,37 +1,30 @@
-name: 매일 밤 9시 새 회차 공개
+name: 새 회차 텔레그램 발송
 on:
-  schedule:
-    - cron: "37 11 * * *"   # 20:37 KST 예약(깃허브 지연 감안, 보통 9시 전후 공개)
+  push:
+    branches: [main]
+    paths: [episodes.json]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
   pages: write
 jobs:
-  publish:
+  notify:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: 다음 회차 공개
-        id: pub
-        run: python3 tools/publish_next.py
-      - name: 커밋
-        if: steps.pub.outputs.no != ''
+        with: { fetch-depth: 2 }
+      - name: 새로 공개된 회차 찾기
+        id: new
         run: |
-          git config user.name "gong2man2-bot"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          git commit -m "${{ steps.pub.outputs.no }}화 공개"
-          git push
-      - name: 사이트 다시 빌드
-        if: steps.pub.outputs.no != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh api -X POST repos/${{ github.repository }}/pages/builds || true
+          prev=$(git show HEAD~1:episodes.json 2>/dev/null | python3 -c 'import json,sys;print(len(json.load(sys.stdin)["episodes"]))' || echo 0)
+          now=$(python3 -c 'import json;print(len(json.load(open("episodes.json"))["episodes"]))')
+          echo "nos=$(python3 -c "import json;e=json.load(open('episodes.json'))['episodes'];print(' '.join(str(x['no']) for x in e[$prev:]))")" >> $GITHUB_OUTPUT
+      - name: 사이트 빌드 대기
+        if: steps.new.outputs.nos != ''
+        run: sleep 75
       - name: 텔레그램 발송
-        if: steps.pub.outputs.no != ''
+        if: steps.new.outputs.nos != ''
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: |
-          sleep 60
-          python3 tools/publish_next.py notify ${{ steps.pub.outputs.no }}
+        run: for n in ${{ steps.new.outputs.nos }}; do python3 tools/publish_next.py notify $n; done
