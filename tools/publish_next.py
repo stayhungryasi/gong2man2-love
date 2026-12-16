@@ -31,7 +31,18 @@ def notify(no):
     link = f'{d["site_url"].rstrip("/")}/read.html?n={no}'
     text = f'📖 {d["title"]} {no}화. {e["title"]}\n\n{e.get("excerpt","")}\n\n👉 {link}'
     data = urllib.parse.urlencode({"chat_id": chat, "text": text}).encode()
-    print(urllib.request.urlopen(f"https://api.telegram.org/bot{token}/sendMessage", data).read()[:80])
+    import time, urllib.error
+    for attempt in range(4):
+        try:
+            print(urllib.request.urlopen(f"https://api.telegram.org/bot{token}/sendMessage", data, timeout=30).read()[:80])
+            return
+        except urllib.error.HTTPError:
+            raise
+        except (urllib.error.URLError, ConnectionError, TimeoutError) as err:
+            print(f"연결 오류, 재시도 {attempt + 1}/4: {err}")
+            if attempt == 3:
+                raise
+            time.sleep(15 * (attempt + 1))
 
 if __name__ == "__main__":
     if len(sys.argv) > 2 and sys.argv[1] == "notify":
