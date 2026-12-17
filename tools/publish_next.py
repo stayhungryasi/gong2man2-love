@@ -1,6 +1,6 @@
 """매일 밤 9시(KST) 대기열(queue/)의 다음 회차를 공개하고 텔레그램 채널에 알린다.
 시크릿: TELEGRAM_BOT_TOKEN (사용자가 직접 설정). TELEGRAM_CHAT_ID는 선택(없으면 기본 채널)."""
-import json, os, shutil, sys, urllib.parse, urllib.request, datetime
+import json, os, shutil, sys, time, urllib.error, urllib.parse, urllib.request, datetime
 
 KST = datetime.timezone(datetime.timedelta(hours=9))
 
@@ -31,7 +31,6 @@ def notify(no):
     link = f'{d["site_url"].rstrip("/")}/read.html?n={no}'
     text = f'📖 {d["title"]} {no}화. {e["title"]}\n\n{e.get("excerpt","")}\n\n👉 {link}'
     data = urllib.parse.urlencode({"chat_id": chat, "text": text}).encode()
-    import time, urllib.error
     for attempt in range(4):
         try:
             print(urllib.request.urlopen(f"https://api.telegram.org/bot{token}/sendMessage", data, timeout=30).read()[:80])

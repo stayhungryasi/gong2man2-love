@@ -2,7 +2,7 @@ name: 새 회차 텔레그램 발송
 on:
   push:
     branches: [main]
-    paths: [episodes.json]
+    paths: [episodes.json, resend.txt]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,7 +18,10 @@ jobs:
         run: |
           prev=$(git show HEAD~1:episodes.json 2>/dev/null | python3 -c 'import json,sys;print(len(json.load(sys.stdin)["episodes"]))' || echo 0)
           now=$(python3 -c 'import json;print(len(json.load(open("episodes.json"))["episodes"]))')
-          echo "nos=$(python3 -c "import json;e=json.load(open('episodes.json'))['episodes'];print(' '.join(str(x['no']) for x in e[$prev:]))")" >> $GITHUB_OUTPUT
+          nos=$(python3 -c "import json;e=json.load(open('episodes.json'))['episodes'];print(' '.join(str(x['no']) for x in e[$prev:]))")
+          # resend.txt가 이번 커밋에서 바뀌었으면 그 안의 회차 번호를 다시 보낸다(발송 실패 재전송용)
+          if ! git diff --quiet HEAD~1 HEAD -- resend.txt 2>/dev/null && [ -f resend.txt ]; then nos="$nos $(tr -cd '0-9 ' < resend.txt)"; fi
+          echo "nos=$(echo $nos)" >> $GITHUB_OUTPUT
       - name: 사이트 빌드 대기
         if: steps.new.outputs.nos != ''
         run: sleep 75
